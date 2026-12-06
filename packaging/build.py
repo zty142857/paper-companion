@@ -120,9 +120,10 @@ frontend_dist/models/formulanet/NOTICE.txt。
 """
 
 
-def run(cmd: list[str], cwd: str | None = None) -> None:
+def run(cmd: list[str], cwd: str | None = None,
+        env: dict[str, str] | None = None) -> None:
     print("+", " ".join(cmd), flush=True)
-    subprocess.check_call(cmd, cwd=cwd)
+    subprocess.check_call(cmd, cwd=cwd, env=env)
 
 
 def detect_target() -> str:
@@ -250,8 +251,13 @@ def build_frontend(skip: bool) -> None:
         return
     has_lock = os.path.isfile(os.path.join(FRONTEND, "package-lock.json"))
     npm = "npm.cmd" if os.name == "nt" else "npm"
+    npm_env = os.environ.copy()
+    # onnxruntime-node 的 postinstall 在 Linux x64 上会去下载 CUDA EP 的预编译包，
+    # 但上游 v1.21 已不再发布 linux-x64-gpu（404），会让 npm ci 直接失败。
+    # 本项目公式识别走浏览器里的 onnxruntime-web，用不到 node 的 CUDA EP，跳过即可。
+    npm_env.setdefault("ONNXRUNTIME_NODE_INSTALL_CUDA", "skip")
     run([npm, "ci", "--no-audit", "--no-fund"] if has_lock
-        else [npm, "install", "--no-audit", "--no-fund"], cwd=FRONTEND)
+        else [npm, "install", "--no-audit", "--no-fund"], cwd=FRONTEND, env=npm_env)
     run([npm, "run", "build"], cwd=FRONTEND)
 
 
